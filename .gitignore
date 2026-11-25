@@ -1,0 +1,18 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Archivos de compilación
+dist/
+build/
+
+# Pruebas
+coverage/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
