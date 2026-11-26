@@ -1,87 +1,21 @@
-// URL base de la API REST local
-const API_URL = 'http://localhost:3000/api';
+// ==========================================
+// 1. CONFIGURACIÓN Y ELEMENTOS DEL DOM
+// ==========================================
 
-// Elementos del DOM
+const API_URL = '/api';
+
 const seccionLogin = document.getElementById('seccion-login');
 const seccionApp = document.getElementById('seccion-app');
-const btnLogin = document.getElementById('btn-login');
-const btnLogout = document.getElementById('btn-logout');
+const btnAcceso = document.getElementById('btn-logout');
 
 let rolUsuario = null;
+let vehiculosActuales = [];
 
-// Verificar si ya hay una sesión activa al cargar la página
-document.addEventListener('DOMContentLoaded', () => {
-    const token = localStorage.getItem('token');
-    if (token) {
-        mostrarApp();
-    }
-});
+// ==========================================
+// 2. OBTENER LOS DATOS DEL TOKEN
+// ==========================================
 
-// Lógica de Inicio de Sesión (Login)
-btnLogin.addEventListener('click', async () => {
-    const email = document.getElementById('login-email').value;
-    const password = document.getElementById('login-password').value;
-
-    if (!email || !password) {
-        alert('Por favor, ingresa tu correo y contraseña.');
-        return;
-    }
-
-    try {
-        const respuesta = await fetch(`${API_URL}/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
-        });
-
-        const resultado = await respuesta.json();
-
-        if (respuesta.ok) {
-            // Guardar el token JWT en el almacenamiento local del navegador
-            localStorage.setItem('token', resultado.token);
-            alert('¡Inicio de sesión exitoso!');
-            mostrarApp();
-        } else {
-            alert(`Error de autenticación: ${resultado.error || 'Credenciales inválidas'}`);
-        }
-    } catch (error) {
-        console.error('Error en el login:', error);
-        alert('No se pudo conectar con el servidor.');
-    }
-});
-
-// Lógica para registrarse directamente desde la interfaz
-document.getElementById('btn-registrar').addEventListener('click', async () => {
-    const email = document.getElementById('login-email').value;
-    const password = document.getElementById('login-password').value;
-
-    if (!email || !password) {
-        alert('Por favor, escribe un correo y una contraseña para registrarte.');
-        return;
-    }
-
-    try {
-        const respuesta = await fetch(`${API_URL}/registro`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
-        });
-
-        const resultado = await respuesta.json();
-
-        if (respuesta.ok) {
-            alert('¡Usuario registrado con éxito! Ahora haz clic en "Ingresar".');
-        } else {
-            alert(`Error: ${resultado.error || 'No se pudo registrar'}`);
-        }
-    } catch (error) {
-        console.error('Error en el registro:', error);
-        alert('No se pudo conectar con el servidor.');
-    }
-});
-
-// Obtener el rol del usuario desde el token JWT
-function obtenerRolUsuario() {
+function obtenerDatosToken() {
     const token = localStorage.getItem('token');
 
     if (!token) return null;
@@ -93,121 +27,272 @@ function obtenerRolUsuario() {
 
         const contenido = JSON.parse(atob(parteToken));
 
-        return contenido.rol || null;
+        // Comprobar si el token ya expiró.
+        if (contenido.exp && contenido.exp * 1000 < Date.now()) {
+            localStorage.removeItem('token');
+            return null;
+        }
+
+        return contenido;
+
     } catch (error) {
-        console.error('No se pudo leer el token:', error);
+        localStorage.removeItem('token');
         return null;
     }
 }
 
-// Función para cambiar la vista al panel principal
-function mostrarApp() {
-    rolUsuario = obtenerRolUsuario();
+// ==========================================
+// 3. ACTUALIZAR LA INTERFAZ SEGÚN LA SESIÓN
+// ==========================================
+
+function actualizarInterfaz() {
+    const datosUsuario = obtenerDatosToken();
+    rolUsuario = datosUsuario ? datosUsuario.rol : null;
+
+    // El inventario solo se muestra con una sesión activa.
+    seccionApp.hidden = !datosUsuario;
+
+    btnAcceso.textContent = datosUsuario
+        ? 'Cerrar sesión'
+        : 'Iniciar sesión o registrarse';
 
     const formularioAdmin = document.getElementById('formulario-admin');
-    
-    if (formularioAdmin) {
-        formularioAdmin.style.display =
-        rolUsuario === 'admin' ? 'block' : 'none';
-    }
-
-    seccionLogin.style.display = 'none';
-    seccionApp.style.display = 'block';
-
-    cargarVehiculos();
+    formularioAdmin.hidden = rolUsuario !== 'admin';
 }
 
-// Botón de Cerrar Sesión
-btnLogout.addEventListener('click', () => {
-    localStorage.removeItem('token');
-    seccionApp.style.display = 'none';
-    seccionLogin.style.display = 'block';
-    document.getElementById('login-email').value = '';
-    document.getElementById('login-password').value = '';
+// ==========================================
+// 4. ABRIR O CERRAR SESIÓN
+// ==========================================
+
+btnAcceso.addEventListener('click', () => {
+    const datosUsuario = obtenerDatosToken();
+
+    if (datosUsuario) {
+        localStorage.removeItem('token');
+        seccionLogin.hidden = false;
+        actualizarInterfaz();
+        document.getElementById('lista-vehiculos').replaceChildren();
+        
+        alert('Has cerrado sesión correctamente.');
+    } else {
+        seccionLogin.hidden = false;
+    }
 });
 
-// Función para obtener la lista de vehículos desde MySQL y renderizarlos de forma segura
-async function cargarVehiculos() {
-    try {
-        const respuesta = await fetch(`${API_URL}/vehiculos`);
-        const vehiculos = await respuesta.json();
+document.getElementById('btn-cancelar-login')
+    .addEventListener('click', () => {
+        seccionLogin.hidden = true;
+    });
 
-        const listaUl = document.getElementById('lista-vehiculos');
-        if (!listaUl) return;
+// ==========================================
+// 5. INICIAR SESIÓN
+// ==========================================
 
-        listaUl.innerHTML = '';
+document.getElementById('btn-login')
+    .addEventListener('click', async () => {
 
-        if (!Array.isArray(vehiculos)) {
-            listaUl.innerHTML = `<li>Error: ${vehiculos.error || 'No se pudo obtener el inventario'}</li>`;
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+
+        if (!email.trim() || !password) {
+            alert('Por favor, ingresa tu correo y contraseña.');
             return;
         }
 
-        if (vehiculos.length === 0) {
-            listaUl.innerHTML = '<li>No hay vehículos registrados en la base de datos.</li>';
-            return;
-        }
+        try {
+            const respuesta = await fetch(`${API_URL}/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ email, password })
+            });
 
-        vehiculos.forEach(vehiculo => {
-            const li = document.createElement('li');
+            const resultado = await respuesta.json();
 
-            // Información que pueden consultar todos los usuarios
-            let contenido = `
-                <div>
-                    <strong>${vehiculo.marca} ${vehiculo.modelo}</strong>
-                    (${vehiculo.anio})
-                    - $${vehiculo.precio}
-                    <em>[${vehiculo.estado}]</em>
-                </div>
-            `;
-
-            // Opciones exclusivas para administradores
-            if (rolUsuario === 'admin') {
-                contenido += `
-                    <div>
-                        <button onclick="editarVehiculo(${vehiculo.id})"
-                            style="background-color: #10b981;">
-                            Editar
-                        </button>
-
-                        <button onclick="eliminarVehiculo(${vehiculo.id})"
-                            style="background-color: #dc2626;">
-                            Eliminar
-                        </button>
-                    </div>
-                `;
+            if (!respuesta.ok) {
+                alert(resultado.mensaje || 'No se pudo iniciar sesión.');
+                return;
             }
 
-            li.innerHTML = contenido;
+            localStorage.setItem('token', resultado.token);
+            seccionLogin.hidden = true;
+            actualizarInterfaz();
+
+            document.getElementById('login-email').value = '';
+            document.getElementById('login-password').value = '';
+
+            alert('¡Inicio de sesión exitoso!');
+
+            cargarVehiculos();
+
+        } catch (error) {
+            console.error('Error en el login:', error);
+            alert('No se pudo conectar con el servidor.');
+        }
+    });
+
+// ==========================================
+// 6. REGISTRAR USUARIO
+// ==========================================
+
+document.getElementById('btn-registrar')
+    .addEventListener('click', async () => {
+
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+
+        if (!email.trim() || !password) {
+            alert('Ingresa un correo y una contraseña.');
+            return;
+        }
+
+        try {
+            const respuesta = await fetch(`${API_URL}/registro`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ email, password })
+            });
+
+            const resultado = await respuesta.json();
+
+            if (!respuesta.ok) {
+                alert(resultado.mensaje || 'No se pudo registrar el usuario.');
+                return;
+            }
+
+            alert('¡Registro exitoso! Ahora puedes iniciar sesión.');
+
+            document.getElementById('login-password').value = '';
+
+        } catch (error) {
+            console.error('Error en el registro:', error);
+            alert('No se pudo conectar con el servidor.');
+        }
+    });
+
+// ==========================================
+// 7. CARGAR INVENTARIO
+// ==========================================
+
+async function cargarVehiculos() {
+    const listaUl = document.getElementById('lista-vehiculos');
+
+    listaUl.textContent = 'Cargando inventario...';
+
+    try {
+        const token = localStorage.getItem('token');
+        
+        if (!token) {
+            return;
+        }
+        
+        const respuesta = await fetch(`${API_URL}/vehiculos`, {
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(resultado.mensaje || 'Error al cargar vehículos.');
+        }
+
+        // El backend ahora devuelve un objeto con vehiculos y paginacion.
+        vehiculosActuales = resultado.vehiculos || [];
+
+        listaUl.replaceChildren();
+
+        if (vehiculosActuales.length === 0) {
+            const mensaje = document.createElement('li');
+            mensaje.textContent = 'Todavía no hay vehículos registrados.';
+            listaUl.appendChild(mensaje);
+            return;
+        }
+
+        vehiculosActuales.forEach(vehiculo => {
+
+            const li = document.createElement('li');
+
+            const informacion = document.createElement('div');
+
+            const titulo = document.createElement('strong');
+            titulo.textContent = `${vehiculo.marca} ${vehiculo.modelo}`;
+
+            const detalles = document.createElement('p');
+            detalles.textContent =
+                `Año: ${vehiculo.anio} | Precio: $${vehiculo.precio} | Estado: ${vehiculo.estado}`;
+
+            informacion.append(titulo, detalles);
+            li.appendChild(informacion);
+
+            // Opciones exclusivas para administradores.
+            if (rolUsuario === 'admin') {
+
+                const btnEditar = document.createElement('button');
+                btnEditar.textContent = 'Editar';
+                btnEditar.dataset.accion = 'editar';
+                btnEditar.dataset.id = vehiculo._id;
+
+                const btnEliminar = document.createElement('button');
+                btnEliminar.textContent = 'Eliminar';
+                btnEliminar.dataset.accion = 'eliminar';
+                btnEliminar.dataset.id = vehiculo._id;
+
+                li.append(btnEditar, btnEliminar);
+            }
+
             listaUl.appendChild(li);
         });
 
     } catch (error) {
-        console.error('Error al obtener los vehículos:', error);
+        console.error('Error al cargar el inventario:', error);
 
-        const listaUl = document.getElementById('lista-vehiculos');
-
-        if (listaUl) {
-            listaUl.innerHTML = '<li>Error de conexión al cargar el inventario.</li>';
-        }
+        listaUl.textContent = 'No se pudo cargar el inventario.';
     }
 }
 
-// Función para editar un vehículo existente
+// ==========================================
+// 8. EDITAR Y ELIMINAR VEHÍCULOS
+// ==========================================
+
+document.getElementById('lista-vehiculos')
+    .addEventListener('click', async (event) => {
+
+        const boton = event.target.closest('button[data-accion]');
+
+        if (!boton) return;
+
+        const id = boton.dataset.id;
+        const accion = boton.dataset.accion;
+
+        if (accion === 'editar') {
+            await editarVehiculo(id);
+        }
+
+        if (accion === 'eliminar') {
+            await eliminarVehiculo(id);
+        }
+    });
+
+// ==========================================
+// 9. EDITAR VEHÍCULO
+// ==========================================
+
 async function editarVehiculo(id) {
 
-    // 1. Obtener los vehículos de la base de datos
-    const respuestaVehiculos = await fetch(`${API_URL}/vehiculos`);
-    const vehiculos = await respuestaVehiculos.json();
-
-    // 2. Buscar el vehículo que queremos editar
-    const vehiculo = vehiculos.find(v => v.id == id);
+    const vehiculo = vehiculosActuales.find(
+        v => v._id === id
+    );
 
     if (!vehiculo) {
         alert('No se encontró el vehículo.');
         return;
     }
 
-    // 3. Solicitar los nuevos datos
     const marca = prompt('Nueva marca:', vehiculo.marca);
     if (marca === null) return;
 
@@ -223,32 +308,22 @@ async function editarVehiculo(id) {
     const estado = prompt('Nuevo estado:', vehiculo.estado);
     if (estado === null) return;
 
-    // 4. Validar los datos
-    if (!marca.trim() || !modelo.trim() || !anio.trim() || !precio.trim() || !estado.trim()) {
+    if (!marca.trim() || !modelo.trim() || !anio.trim() || !precio.trim()) {
         alert('Todos los campos son obligatorios.');
         return;
     }
 
-    if (!Number.isFinite(Number(anio)) || !Number.isFinite(Number(precio))) {
-        alert('El año y el precio deben ser números.');
-        return;
-    }
-
-    // 5. Preparar el objeto con los nuevos datos
     const vehiculoActualizado = {
-        marca,
-        modelo,
+        marca: marca.trim(),
+        modelo: modelo.trim(),
         anio: Number(anio),
         precio: Number(precio),
         estado
     };
 
-    // 6. Obtener el token JWT
     const token = localStorage.getItem('token');
 
     try {
-
-        // 7. Enviar los cambios al servidor mediante PUT
         const respuesta = await fetch(`${API_URL}/vehiculos/${id}`, {
             method: 'PUT',
             headers: {
@@ -260,15 +335,14 @@ async function editarVehiculo(id) {
 
         const resultado = await respuesta.json();
 
-        if (respuesta.ok) {
-            alert('¡Vehículo actualizado correctamente!');
-
-            // 8. Actualizar el inventario
-            cargarVehiculos();
-
-        } else {
-            alert(`Error: ${resultado.error || 'No se pudo actualizar el vehículo.'}`);
+        if (!respuesta.ok) {
+            alert(resultado.mensaje || 'No se pudo actualizar el vehículo.');
+            return;
         }
+
+        alert('¡Vehículo actualizado correctamente!');
+
+        cargarVehiculos();
 
     } catch (error) {
         console.error('Error al editar vehículo:', error);
@@ -276,77 +350,107 @@ async function editarVehiculo(id) {
     }
 }
 
-// Función para agregar un nuevo vehículo mediante Toekn JWT en los headers
-document.getElementById('btn-guardar').addEventListener('click', async () => {
-    const marca = document.getElementById('marca').value;
-    const modelo = document.getElementById('modelo').value;
-    const anio = document.getElementById('anio').value;
-    const precio = document.getElementById('precio').value;
-    const estado = document.getElementById('estado').value;
+// ==========================================
+// 10. AGREGAR VEHÍCULO
+// ==========================================
 
-    if (!marca || !modelo || !anio || !precio || !estado) {
-        alert('Por favor, completa todos los campos del vehículo.');
-        return;
-    }
+document.getElementById('btn-guardar')
+    .addEventListener('click', async () => {
 
-    const token = localStorage.getItem('token');
-    const nuevoVehiculo = { marca, modelo, anio: Number(anio), precio: Number(precio), estado };
+        const marca = document.getElementById('marca').value;
+        const modelo = document.getElementById('modelo').value;
+        const anio = document.getElementById('anio').value;
+        const precio = document.getElementById('precio').value;
+        const estado = document.getElementById('estado').value;
 
-    try {
-        const respuesta = await fetch(`${API_URL}/vehiculos`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}` // Enviamos el JWT requerido por el backend
-            }, 
-            body: JSON.stringify(nuevoVehiculo)
-        });
+        if (!marca.trim() || !modelo.trim() || !anio || !precio || !estado) {
+            alert('Por favor, completa todos los campos.');
+            return;
+        }
 
-        const resultado = await respuesta.json();
+        const nuevoVehiculo = {
+            marca: marca.trim(),
+            modelo: modelo.trim(),
+            anio: Number(anio),
+            precio: Number(precio),
+            estado
+        };
 
-        if (respuesta.ok) {
+        const token = localStorage.getItem('token');
+
+        try {
+            const respuesta = await fetch(`${API_URL}/vehiculos`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(nuevoVehiculo)
+            });
+
+            const resultado = await respuesta.json();
+
+            if (!respuesta.ok) {
+                alert(resultado.mensaje || 'No se pudo registrar el vehículo.');
+                return;
+            }
+
             alert('¡Vehículo registrado con éxito!');
-            // Limpiar inputs
+
             document.getElementById('marca').value = '';
             document.getElementById('modelo').value = '';
             document.getElementById('anio').value = '';
             document.getElementById('precio').value = '';
             document.getElementById('estado').value = '';
 
-            // Recargar lista
             cargarVehiculos();
-        } else {
-            alert(`Error: ${resultado.error || 'No se pudo registrar el vehículo'}`);
-        }
-    } catch (error) {
-        console.error('Error al guardar el vehículo:', error);
-    }
-});
 
-// Función para eliminar un vehículo
+        } catch (error) {
+            console.error('Error al guardar vehículo:', error);
+            alert('No se pudo conectar con el servidor.');
+        }
+    });
+
+// ==========================================
+// 11. ELIMINAR VEHÍCULO
+// ==========================================
+
 async function eliminarVehiculo(id) {
-    if (!confirm('¿Estás seguro de que deseas eliminar este vehículo?')) return;
+
+    if (!confirm('¿Estás seguro de que deseas eliminar este vehículo?')) {
+        return;
+    }
 
     const token = localStorage.getItem('token');
 
     try {
         const respuesta = await fetch(`${API_URL}/vehiculos/${id}`, {
             method: 'DELETE',
-            headers: {'Authorization': `Bearer ${token}` } // Enviamos el JWT requerido por el backend
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
         });
 
         const resultado = await respuesta.json();
 
-        if(respuesta.ok) {
-            alert('Vehiculo eliminado');
-            cargarVehiculos();
-        } else {
-            alert(`Error: ${resultado.error || 'No se pudo eliminar'}`);
+        if (!respuesta.ok) {
+            alert(resultado.mensaje || 'No se pudo eliminar el vehículo.');
+            return;
         }
+
+        alert('Vehículo eliminado correctamente.');
+
+        cargarVehiculos();
+
     } catch (error) {
         console.error('Error al eliminar vehículo:', error);
+        alert('No se pudo conectar con el servidor.');
     }
 }
 
-// Cargar inventario automáticamente al abrir la página
-document.addEventListener('DOMContentLoaded', cargarVehiculos);
+// ==========================================
+// 12. INICIALIZAR APLICACIÓN
+// ==========================================
+
+actualizarInterfaz();
+cargarVehiculos();

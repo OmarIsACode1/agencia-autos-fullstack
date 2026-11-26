@@ -1,49 +1,92 @@
 <!DOCTYPE html>
 <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>SimpleAwesome - Agencia de Autos</title>
-        <link rel="stylesheet" href="styles.css">
-    </head>
-    <body>
-        <div class="container">
-            <!-- Login -->
-            <div id="seccion-login">
-                <h1>SimpleAwesome - Iniciar Sesión</h1>
-                <div class="form-group">
-                    <input type="email" id="login-email" placeholder="Correo electrónico">
-                    <input type="password" id="login-password" placeholder="Contraseña">
-                    <button id="btn-login">Ingresar</button>
-                    <button id="btn-registrar" style="background-color: #10b981;">Registrarse</button>
-                </div>
-                <p style="text-align: center; font-size:14px; color: #666;">
-                    Haz clic en Registrarse si es tu primera vez, o ingresa con tus datos.
-                </p>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SimplyAwesome - Agencia de Autos</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="container">
+        <!-- Encabezado -->
+        <header>
+            <h1>SimplyAwesome - Agencia de Autos</h1>
+            <button id="btn-logout">
+                Iniciar sesión o registrarse
+            </button>
+        </header>
+
+        <!-- Formulario de acceso -->
+        <section id="seccion-login" hidden>
+            <h2>Acceso a tu cuenta</h2>
+            <div class="form-group">
+                <input
+                    type="email"
+                    id="login-email"
+                    placeholder="Correo electrónico"
+                >
+                <input
+                    type="password"
+                    id="login-password"
+                    placeholder="Contraseña"
+                >
+                <button id="btn-login">Iniciar sesión</button>
+                <button id="btn-registrar">
+                    Registrarse
+                </button>
+                <button id="btn-cancelar-login">
+                    Cancelar
+                </button>
             </div>
 
-            <!-- Panel de gestión de autos (Después de hacer login)-->
-             <div id="seccion-app" style="display: none;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <h1>Gestión de Autos SimplyAwesome</h1>
-                    <button id="btn-logout" style="background-color: #dc2626; padding: 5px 10px; font-size: 12px;">Cerrar Sesión</button>
-                </div>
-                
-                <!-- Formulario para agregar vehículo -->
-                 <div id="formulario-admin" class="form-group">
-                    <input type="text" id="marca" placeholder="Marca (Ej. Toyota)">
-                    <input type="text" id="modelo" placeholder="Modelo (Ej. Yaris)">
-                    <input type="number" id="anio" placeholder="Año">
-                    <input type="number" id="precio" placeholder="Precio ($)">
-                    <input type="text" id="estado" placeholder="Estado (Disponible, Vendido, En Reparación)">
-                    <button id="btn-guardar">Registrar Vehículo</button>
-                 </div>
+            <p>
+                Si todavía no tienes una cuenta, puedes registrarte.
+                Las cuentas nuevas tendrán el rol de cliente.
+            </p>
+        </section>
 
-                 <h2>Inventario Actual</h2>
-                 <ul id="lista-vehiculos"></ul>
-            </div>
-        </div>
-
-        <script src="app.js"></script>
-    </body>
+        <!-- Inventario público -->
+        <main id="seccion-app">
+            <h2>Inventario de vehículos</h2>
+            <!-- Formulario exclusivo para administradores -->
+            <section id="formulario-admin" class="form-group"
+                hidden>
+                <h2>Registrar un vehículo</h2>
+                <input
+                    type="text"
+                    id="marca"
+                    placeholder="Marca (Ej. Toyota)"
+                >
+                <input
+                    type="text"
+                    id="modelo"
+                    placeholder="Modelo (Ej. Yaris)"
+                >
+                <input
+                    type="number"
+                    id="anio"
+                    placeholder="Año"
+                >
+                <input
+                    type="number"
+                    id="precio"
+                    placeholder="Precio ($)"
+                >
+                <select id="estado">
+                    <option value="">Selecciona un estado</option>
+                    <option value="Disponible">Disponible</option>
+                    <option value="Vendido">Vendido</option>
+                    <option value="En reparación">En reparación</option>
+                </select>
+                <button id="btn-guardar">
+                    Registrar vehículo
+                </button>
+            </section>
+            <!-- Lista de vehículos -->
+            <ul id="lista-vehiculos"></ul>
+        </main>
+    </div>
+    <script src="app.js"></script>
+</body>
 </html>

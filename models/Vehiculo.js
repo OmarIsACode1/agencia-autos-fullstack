@@ -4,18 +4,27 @@ const mongoose = require('mongoose');
 const vehiculoSchema = new mongoose.Schema({
     marca: {
         type: String,
-        required: true,
-        trim: true
+        required: [true, 'La marca es obligatoria'],
+        trim: true,
+        maxlength: 50
     },
 
     modelo: {
         type: String,
-        required: true
+        required: [true, 'El modelo es obligatorio'],
+        trim: true,
+        maxlength: 80
     },
 
     anio: {
         type: Number,
-        required: true
+        required: true,
+        min: 1950,
+        max: 2100,
+        validate: {
+            validator: Number.isInteger,
+            message: 'El año debe ser un número entero'
+        }
     },
 
     precio: {
@@ -29,9 +38,9 @@ const vehiculoSchema = new mongoose.Schema({
         required: true,
         enum: ['Disponible', 'Vendido', 'En reparación']
     }
+}, {
+    timestamps: true
 });
 
 // Crear el modelo
-const Vehiculo = mongoose.model('Vehiculo', vehiculoSchema);
-
-module.exports = Vehiculo;
+module.exports = mongoose.model('Vehiculo', vehiculoSchema);

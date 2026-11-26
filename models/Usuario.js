@@ -4,15 +4,16 @@ const mongoose = require('mongoose');
 const usuarioSchema = new mongoose.Schema({
     email: {
         type: String,
-        required: true,
+        required: [true, 'El correo es obligatorio'],
         unique: true,
         lowercase: true,
-        trim: true
+        trim: true,
+        maxlength: 120
     },
 
     password: {
         type: String,
-        required: true
+        required: [true, 'La contraseña es obligatoria']
     },
 
     rol: {
@@ -20,9 +21,9 @@ const usuarioSchema = new mongoose.Schema({
         enum: ['admin', 'cliente'],
         default: 'cliente'
     }
+}, {
+    timestamps: true
 });
 
 // Crear el modelo
-const Usuario = mongoose.model('Usuario', usuarioSchema);
-
-module.exports = Usuario;
+module.exports = mongoose.model('Usuario', usuarioSchema);
