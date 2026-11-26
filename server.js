@@ -1,4 +1,3 @@
-
 // ==========================================
 // 1. IMPORTAR LIBRERÍAS Y CONFIGURACIONES
 // ==========================================
@@ -26,11 +25,11 @@ const {
     validarRegistro,
     validarLogin,
     validarVehiculo,
-    validarId
+    validarId,
+    validarConsultaVehiculos
 } = require('./middleware/validation');
 
 const manejarErrores = require('./middleware/errors');
-
 
 // ==========================================
 // 2. INICIALIZAR EXPRESS
@@ -43,7 +42,6 @@ app.use(express.json({ limit: '10kb' }));
 
 // Servir los archivos del frontend.
 app.use(express.static(path.join(__dirname, 'public')));
-
 
 // ==========================================
 // 3. LIMITAR SOLICITUDES DE AUTENTICACIÓN
@@ -58,7 +56,6 @@ const limiteAutenticacion = rateLimit({
         mensaje: 'Demasiados intentos. Inténtalo nuevamente más tarde.'
     }
 });
-
 
 // ==========================================
 // 4. RUTA DE PRUEBA
@@ -161,7 +158,6 @@ app.post(
     }
 );
 
-
 // ==========================================
 // 7. CONSULTAR VEHÍCULOS
 // ==========================================
@@ -170,7 +166,7 @@ function escaparRegex(texto) {
     return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-app.get('/api/vehiculos', verificarToken, async (req, res) => {
+app.get('/api/vehiculos', verificarToken, validarConsultaVehiculos, async (req, res) => {
 
     const {
         marca,
@@ -182,12 +178,9 @@ app.get('/api/vehiculos', verificarToken, async (req, res) => {
     } = req.query;
 
     // Configurar paginación.
-    const pagina = Math.max(1, parseInt(req.query.pagina, 10) || 1);
+    const pagina = Number(req.query.pagina) || 1;
 
-    const limite = Math.min(
-        50,
-        Math.max(1, parseInt(req.query.limite, 10) || 10)
-    );
+    const limite = Number(req.query.limite) || 10;
 
     const salto = (pagina - 1) * limite;
 
@@ -196,14 +189,14 @@ app.get('/api/vehiculos', verificarToken, async (req, res) => {
 
     if (marca) {
         filtros.marca = {
-            $regex: escaparRegex(marca),
+            $regex: escaparRegex(marca.trim()),
             $options: 'i'
         };
     }
 
     if (modelo) {
         filtros.modelo = {
-            $regex: escaparRegex(modelo),
+            $regex: escaparRegex(modelo.trim()),
             $options: 'i'
         };
     }
@@ -213,7 +206,7 @@ app.get('/api/vehiculos', verificarToken, async (req, res) => {
     }
 
     if (buscar) {
-        const terminoSeguro = buscar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const terminoSeguro = escaparRegex(buscar.trim());
 
         filtros.$or = [
             { marca: { $regex: terminoSeguro, $options: 'i' } },
@@ -225,11 +218,11 @@ app.get('/api/vehiculos', verificarToken, async (req, res) => {
     if (minPrecio !== undefined || maxPrecio !== undefined) {
         filtros.precio = {};
 
-        if (minPrecio !== undefined && Number.isFinite(Number(minPrecio))) {
+        if (minPrecio !== undefined) {
             filtros.precio.$gte = Number(minPrecio);
         }
 
-        if (maxPrecio !== undefined && Number.isFinite(Number(maxPrecio))) {
+        if (maxPrecio !== undefined) {
             filtros.precio.$lte = Number(maxPrecio);
         }
     }
@@ -311,7 +304,6 @@ app.put(
     }
 );
 
-
 // ==========================================
 // 10. ELIMINAR VEHÍCULOS
 // ==========================================
@@ -339,7 +331,6 @@ app.delete(
     }
 );
 
-
 // ==========================================
 // 11. RUTA PARA RECURSOS NO ENCONTRADOS
 // ==========================================
@@ -350,13 +341,11 @@ app.use((req, res, next) => {
     next(error);
 });
 
-
 // ==========================================
 // 12. MANEJO CENTRALIZADO DE ERRORES
 // ==========================================
 
 app.use(manejarErrores);
-
 
 // ==========================================
 // 13. CONECTAR A MONGODB E INICIAR SERVIDOR
