@@ -54,6 +54,19 @@ input, select { min-width: 0; width: 100%; min-height: 2.75rem; padding: .52rem 
 .acceso-intro { padding: clamp(1.5rem, 5vw, 4.5rem); background: #203243; color: white; }
 .acceso-intro h1 { max-width: 10ch; }
 .acceso-intro p { max-width: 30ch; margin-top: 1.3rem; color: #d7e3e9; }
+.acceso-intro-login {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: clamp(16rem, 38vw, 25rem);
+    padding: clamp(1.5rem, 4.2vw, 3rem);
+    background-image: linear-gradient(180deg, rgb(15 25 36 / .04) 15%, rgb(15 25 36 / .83) 58%, #0f1924 100%),
+        url('./assets/concesionario.png');
+    background-position: center, 57% center;
+    background-size: cover;
+}
+.acceso-intro-login h1 { font-size: clamp(2rem, 4.8vw, 3.6rem); }
+.acceso-intro-login p { margin-top: .75rem; color: #ecf2f6; }
 .acceso-form { padding: clamp(1.25rem, 4vw, 3rem); align-content: center; }
 
 .barra-moneda { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem .85rem; margin-bottom: clamp(1.2rem, 3vw, 2.5rem); }

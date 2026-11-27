@@ -34,7 +34,7 @@ export function Acceso({ registro = false }) {
 
     return (
         <section className="panel-acceso">
-            <div className="acceso-intro">
+            <div className={registro ? 'acceso-intro' : 'acceso-intro acceso-intro-login'}>
                 <h1>{registro ? 'Crea tu cuenta' : 'Accede al inventario'}</h1>
                 <p>Explora el catálogo y consulta los precios de los vehículos en distintas monedas.</p>
             </div>
