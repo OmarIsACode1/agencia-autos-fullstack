@@ -1,8 +1,9 @@
 const mongoose = require('mongoose');
+const { monedas } = require('../services/monedas');
 
-// Vlaidar los datos para registrar un usuario.
+// Validar los datos para registrar un usuario.
 function validarRegistro(req, res, next) {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
     if(!email || !password) {
         return res.status(400).json({
@@ -30,7 +31,7 @@ function validarRegistro(req, res, next) {
 
 // Validar los datos para iniciar sesión.
 function validarLogin(req, res, next) {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
     if (
         typeof email !== 'string' ||
@@ -48,6 +49,12 @@ function validarLogin(req, res, next) {
 
 // Validar los datos de un vehículo.
 function validarVehiculo(req, res, next) {
+    const campos = ['marca', 'modelo', 'anio', 'precio', 'estado'];
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) ||
+        Object.keys(req.body).some(campo => !campos.includes(campo))) {
+        return res.status(400).json({ mensaje: 'Envía un objeto JSON con los campos del vehículo.' });
+    }
+
     const { marca, modelo, anio, precio, estado } = req.body;
 
     const estadosPermitidos = ['Disponible', 'Vendido', 'En reparación'];
@@ -73,7 +80,7 @@ function validarVehiculo(req, res, next) {
     }
 
     if (
-        anio === undefined ||
+        (typeof anio !== 'number' && typeof anio !== 'string') ||
         !Number.isInteger(Number(anio)) ||
         Number(anio) < 1950 ||
         Number(anio) > 2100
@@ -85,7 +92,7 @@ function validarVehiculo(req, res, next) {
 
     if (
         (typeof precio !== 'number' && typeof precio !== 'string') ||
-        precio === '' ||
+        (typeof precio === 'string' && !precio.trim()) ||
         !Number.isFinite(Number(precio)) ||
         Number(precio) < 0
     ) {
@@ -100,6 +107,9 @@ function validarVehiculo(req, res, next) {
         });
     }
 
+    res.locals.vehiculo = {
+        marca: marca.trim(), modelo: modelo.trim(), anio: Number(anio), precio: Number(precio), estado
+    };
     next();
 }
 
@@ -164,7 +174,7 @@ function validarConsultaVehiculos(req, res, next) {
     // Validar paginación
     for (const [campo, valor] of Object.entries({ pagina, limite })) {
         if (valor !== undefined) {
-            if (!/^[1-9]\d*$/.test(valor)) {
+            if (typeof valor !== 'string' || !/^[1-9]\d*$/.test(valor)) {
                 return res.status(400).json({
                     mensaje: `El parámetro ${campo} debe ser un entero positivo.`
                 });
@@ -198,10 +208,19 @@ function validarId(req, res, next) {
     next();
 }
 
+function validarMoneda(req, res, next) {
+    const { moneda } = req.params;
+    if (!monedas.includes(moneda)) {
+        return res.status(400).json({ mensaje: 'La moneda debe ser MXN, USD, EUR o CAD.' });
+    }
+    next();
+}
+
 module.exports = {
     validarRegistro,
     validarLogin,
     validarVehiculo,
     validarId,
-    validarConsultaVehiculos
+    validarConsultaVehiculos,
+    validarMoneda
 };

@@ -1,5 +1,9 @@
 function manejarErrores(err, req, res, next) {
-    console.error(err);
+    if (res.headersSent) return next(err);
+
+    if (err.type === 'entity.parse.failed') {
+        return res.status(400).json({ mensaje: 'El cuerpo de la solicitud debe ser JSON válido.' });
+    }
 
     // Error por intentar registrar un correo que ya existe.
     if (err.code === 11000) {
@@ -29,6 +33,8 @@ function manejarErrores(err, req, res, next) {
 
     // Error general.
     const status = err.status || 500;
+
+    if (status === 500) console.error('Error de la API', err.name, err.code ?? '');
 
     res.status(status).json({
         mensaje: status === 500

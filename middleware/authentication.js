@@ -1,5 +1,10 @@
 const jwt = require('jsonwebtoken');
 
+const permisosPorRol = new Map([
+    ['cliente', ['inventario:leer', 'monedas:leer']],
+    ['admin', ['inventario:leer', 'inventario:editar', 'monedas:leer']]
+]);
+
 // Verifica que el usuario haya iniciado sesión.
 function verificarToken(req, res, next) {
     const encabezado = req.headers.authorization;
@@ -19,7 +24,11 @@ function verificarToken(req, res, next) {
     const token = encabezado.split(' ')[1];
 
     try {
-        const datosUsuario = jwt.verify(token, process.env.JWT_SECRET);
+        const datosUsuario = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+
+        if (!datosUsuario?.id || !Number.isFinite(datosUsuario.exp) || !permisosPorRol.has(datosUsuario.rol)) {
+            return res.status(401).json({ mensaje: 'El token no contiene una sesión válida.' });
+        }
 
         req.usuario = datosUsuario;
 
@@ -31,18 +40,19 @@ function verificarToken(req, res, next) {
     }
 }
 
-// Comprueba que el usuario tenga el rol de administrador.
-function verificarAdmin(req, res, next) {
-    if (!req.usuario || req.usuario.rol !== 'admin') {
-        return res.status(403).json({
-            mensaje: 'No tienes permisos para realizar esta acción.'
-        });
-    }
+function exigirPermiso(permiso) {
+    return (req, res, next) => {
+        if (!permisosPorRol.get(req.usuario?.rol)?.includes(permiso)) {
+            return res.status(403).json({
+                mensaje: 'No tienes permisos para realizar esta acción.'
+            });
+        }
 
-    next();
+        next();
+    };
 }
 
 module.exports = {
     verificarToken,
-    verificarAdmin
+    exigirPermiso
 };
